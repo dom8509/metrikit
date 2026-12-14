@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>V-cycle metrics dashboard (PoC)</title>
+<style>
+:root{--bg:#0f1318;--panel:#171d25;--panel2:#1e2631;--line:#2a3442;--text:#e6ebf2;--mute:#8b98aa;--accent:#4c8dff;
+--ok:#2fb67c;--warn:#e5a823;--bad:#e5484d;--na:#5b6677;--c1:#4c8dff;--c2:#b07cf7;--c3:#2fb67c;--c4:#e5a823;--shadow:0 6px 24px rgba(0,0,0,.35)}
+[data-theme=light]{--bg:#f3f5f8;--panel:#fff;--panel2:#f0f3f7;--line:#dbe1ea;--text:#1a2330;--mute:#647184;--na:#aab3c0;--shadow:0 6px 24px rgba(20,30,50,.12)}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);display:flex;min-height:100vh}
+button,input,select{font:inherit;color:inherit}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:6px 10px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.pri{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button.ghost{background:none;border-color:transparent;padding:2px 6px;color:var(--mute)}
+button.ghost:hover{color:var(--text);border-color:var(--line)}
+select,input[type=text]{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+#side{width:250px;flex:none;background:var(--panel);border-right:1px solid var(--line);padding:16px 12px;display:flex;flex-direction:column;gap:6px;position:sticky;top:0;height:100vh;overflow:auto}
+#side h1{font-size:15px;margin:0 4px 2px}
+#side .proj{color:var(--mute);font-size:12px;margin:0 4px 12px}
+#side .grp{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:12px 4px 2px}
+#side a{display:block;padding:7px 10px;border-radius:6px;color:var(--text);text-decoration:none;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#side a:hover{background:var(--panel2)}
+#side a.on{background:var(--accent);color:#fff}
+#side .foot{margin-top:auto;display:flex;flex-direction:column;gap:6px;padding-top:14px}
+#side .note{font-size:11px;color:var(--mute);margin:6px 4px 0}
+main{flex:1;min-width:0;padding:16px 20px 40px}
+#top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-bottom:14px}
+#top h2{margin:0;font-size:20px}
+#top .sp{flex:1}
+.badge{font-size:11px;padding:2px 8px;border-radius:99px;background:var(--panel2);border:1px solid var(--line);color:var(--mute);white-space:nowrap}
+.badge.t{color:var(--accent);border-color:var(--accent)}
+#grid{display:grid;grid-template-columns:repeat(12,1fr);gap:14px}
+.w{grid-column:span var(--s);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0}
+.w>header{display:flex;align-items:center;gap:6px;margin-bottom:10px}
+.w>header h3{margin:0;font-size:13px;font-weight:600;flex:1}
+.w>header small{color:var(--mute);font-weight:400;margin-left:6px}
+.w>header .ctl{opacity:0;transition:opacity .15s}
+.w:hover>header .ctl{opacity:1}
+@media(max-width:1150px){.w{grid-column:span 12}}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.kpis.k6{grid-template-columns:repeat(6,1fr)}
+@media(max-width:1000px){.kpis,.kpis.k6{grid-template-columns:repeat(2,1fr)}}
+#drawer .kpis{grid-template-columns:repeat(2,1fr)}
+.kpi{background:var(--panel2);border-radius:8px;padding:10px 12px;border-left:4px solid var(--na);min-width:0}
+.kpi .l{font-size:11.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi .v{font-size:24px;font-weight:700;line-height:1.2}
+.kpi .d{font-size:11.5px;color:var(--mute);display:flex;justify-content:space-between;align-items:end;gap:6px}
+.ok{--c:var(--ok)}.warn{--c:var(--warn)}.bad{--c:var(--bad)}.na{--c:var(--na)}
+.kpi.ok,.kpi.warn,.kpi.bad,.kpi.na{border-left-color:var(--c)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c);vertical-align:middle}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+th{text-align:left;color:var(--mute);font-weight:500;font-size:11.5px;padding:4px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:5px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+tr:last-child td{border-bottom:none}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--panel2)}
+tr.sel td{background:var(--panel2)}
+.mut{color:var(--mute)}
+.stack{display:flex;height:14px;border-radius:4px;overflow:hidden;background:var(--panel2);min-width:80px}
+.stack i{display:block}
+.bar{position:relative;height:10px;border-radius:5px;background:var(--panel2);min-width:80px}
+.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:var(--c)}
+.bar b{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--text);opacity:.75}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:11.5px;color:var(--mute);margin-top:8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.heat td.h{text-align:center;font-variant-numeric:tabular-nums;color:#fff;font-weight:600;background:var(--c);border:2px solid var(--panel);border-radius:6px;padding:6px 2px}
+.heat th.c{text-align:center}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+.tile{background:var(--panel2);border-radius:8px;padding:8px 10px}
+.tile .l{font-size:11px;color:var(--mute)}.tile .v{font-size:18px;font-weight:700}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.tabs button{font-size:12px;padding:5px 9px}
+.tabs button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.tabs button span{opacity:.7;margin-right:4px}
+.dg{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:12px;margin-top:12px}
+.card{border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-width:0}
+.card h4{margin:0 0 6px;font-size:11.5px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
+.card td:first-child{white-space:normal;width:46%}
+.card td.mut{white-space:normal}
+svg{display:block;width:100%;height:auto}
+svg text{fill:var(--text);font-family:inherit}
+.node{cursor:pointer}.node .nb{fill:var(--panel2);stroke:var(--line)}
+.node:hover .nb,.node:focus .nb{stroke:var(--accent);stroke-width:2}.node:focus{outline:none}
+.nt{font-size:12.5px;font-weight:600}.na2{font-size:10.5px;fill:var(--mute)}.nv{font-size:17px;font-weight:700}.ns{font-size:10.5px;fill:var(--mute)}
+.pbg{fill:var(--line)}.pm{fill:var(--text)}
+.pl{stroke:var(--mute);stroke-dasharray:5 4;stroke-width:1.2}.ar{stroke:var(--mute);stroke-width:1.4;fill:none}
+.pill{fill:var(--panel)}.pt{font-size:11.5px}
+.gl{stroke:var(--line);stroke-width:1}.ax{font-size:10.5px;fill:var(--mute)}
+#drawer{position:fixed;right:0;top:0;bottom:0;width:480px;max-width:95vw;background:var(--panel);border-left:1px solid var(--line);box-shadow:var(--shadow);padding:18px;overflow:auto;transform:translateX(105%);transition:transform .2s;z-index:5}
+#drawer.open{transform:none}
+#drawer td{white-space:normal}
+#drawer h3{margin:0 0 2px;font-size:17px}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:20px;width:660px;max-width:95vw;box-shadow:var(--shadow)}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+dialog h3{margin:0 0 14px}
+dialog label.f{display:block;font-size:11.5px;color:var(--mute);margin:14px 0 5px;text-transform:uppercase;letter-spacing:.05em}
+dialog input[type=text]{width:100%}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.chk{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px}
+.chk label{display:flex;gap:7px;align-items:baseline;font-size:13px;cursor:pointer}
+.chk small{color:var(--mute)}
+.err{color:var(--bad);font-size:12.5px;min-height:18px;margin-top:10px}
+.act{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
+</style>
+</head>
+<body>
+<aside id="side"></aside>
+<main>
+  <div id="top"></div>
+  <section id="grid"></section>
+</main>
+<div id="drawer"></div>
+<dialog id="dlg"></dialog>
+<input type="file" id="imp" accept="application/json" hidden>
+<script>
+'use strict';
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const pc=x=>isFinite(x)?Math.round(x*100)+'%':'–';
+const nf=x=>isFinite(x)?Math.round(x).toLocaleString('en-US'):'–';
+const f1=(x,u='')=>isFinite(x)?x.toFixed(1)+u:'–';
+function hash(s){let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return h>>>0;}
+function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+
+/* ---------- master data (demo) ---------- */
+const PROJECT={name:'ADAS Domain Controller'};
+function cw(start,year,n=12){return Array.from({length:n},(_,i)=>{let k=start+i,y=year;if(k>53){k-=53;y++;}return{l:'CW'+String(k).padStart(2,'0'),y};});}
+// sf = how much maturity still falls off along the V (0 = everything finished), now = latest reporting week
+const RELEASES=[
+ {id:'R3.0',status:'Released',sf:.05,size:.7,now:11,weeks:cw(14,2026),rf:.8,carry:0},
+ {id:'R3.1',status:'Released',sf:.2,size:.85,now:11,weeks:cw(27,2026),rf:.9,carry:.3},
+ {id:'R3.2',status:'In development',sf:1,size:1,now:11,weeks:cw(40,2026),rf:1,carry:0},
+ {id:'R4.0',status:'Planning',sf:1.1,size:1.2,now:3,weeks:cw(48,2026),rf:1.04,carry:.85}];
+const RL=Object.fromEntries(RELEASES.map(r=>[r.id,r]));
+const APPS=[
+ {id:'ACC',name:'Adaptive Cruise Control',asil:'C',size:1.2,off:.02},
+ {id:'AEB',name:'Emergency Braking',asil:'D',size:1.0,off:-.04},
+ {id:'LKA',name:'Lane Keeping Assist',asil:'B',size:.9,off:.01},
+ {id:'PARK',name:'Park Assist',asil:'A',size:.7,off:-.02},
+ {id:'DIAG',name:'Diagnostics & Flashing',asil:'QM',size:.5,off:.03}];
+const TARGETS=[
+ {id:'HPCA',name:'HPC-A',desc:'Aurix TC397 · high variant',apps:['ACC','AEB','LKA','PARK','DIAG'],f:1,off:.01},
+ {id:'HPCB',name:'HPC-B',desc:'Aurix TC377 · base variant',apps:['ACC','AEB','LKA','DIAG'],f:.6,off:-.04},
+ {id:'RAD',name:'Radar ECU',desc:'S32R45 · front radar',apps:['ACC','AEB','DIAG'],f:.5,off:-.02},
+ {id:'VECU',name:'vECU',desc:'x86 · SIL / virtual integration',apps:['ACC','AEB','LKA','PARK','DIAG'],f:.4,off:.03}];
+const PHASES=[
+ {id:'CRS',aspice:'SYS.1',name:'Customer requirements',kind:'req',side:'L',lvl:0,base:320,unit:'requirements',tr:'Customer req. → system req.'},
+ {id:'SYSRS',aspice:'SYS.2',name:'System requirements',kind:'req',side:'L',lvl:1,base:540,unit:'requirements',tr:'System req. → system architecture'},
+ {id:'SYSARCH',aspice:'SYS.3',name:'System architecture',kind:'arch',side:'L',lvl:2,base:90,unit:'elements',tr:'System arch. ← system req. (allocation)'},
+ {id:'SWRS',aspice:'SWE.1',name:'Software requirements',kind:'req',side:'L',lvl:3,base:980,unit:'requirements',tr:'SW req. → SW architecture'},
+ {id:'SWARCH',aspice:'SWE.2',name:'Software architecture',kind:'arch',side:'L',lvl:4,base:160,unit:'components',tr:'SW arch. ← SW req. (allocation)'},
+ {id:'IMPL',aspice:'SWE.3',name:'Detailed design & code',kind:'impl',side:'L',lvl:5,base:420,unit:'units',tr:'Detailed design → code units'},
+ {id:'UNIT',aspice:'SWE.4',name:'Unit verification',kind:'test',side:'R',lvl:5,base:2100,unit:'test cases',pair:'IMPL',tr:'Units ↔ unit tests'},
+ {id:'SWIT',aspice:'SWE.5',name:'SW integration test',kind:'test',side:'R',lvl:4,base:620,unit:'test cases',pair:'SWARCH',tr:'SW arch. ↔ SW integration test'},
+ {id:'SWQT',aspice:'SWE.6',name:'SW qualification test',kind:'test',side:'R',lvl:3,base:1150,unit:'test cases',pair:'SWRS',tr:'SW req. ↔ SW qualification test'},
+ {id:'SYSIT',aspice:'SYS.4',name:'System integration test',kind:'test',side:'R',lvl:2,base:380,unit:'test cases',pair:'SYSARCH',tr:'System arch. ↔ system integration test'},
+ {id:'SYSQT',aspice:'SYS.5',name:'System test',kind:'test',side:'R',lvl:1,base:640,unit:'test cases',pair:'SYSRS',tr:'System req. ↔ system test'}];
+const PH=Object.fromEntries(PHASES.map(p=>[p.id,p]));
+const REQ=PHASES.filter(p=>p.kind==='req').map(p=>p.id), TST=PHASES.filter(p=>p.kind==='test').map(p=>p.id), ALL=PHASES.map(p=>p.id);
+const AUTO={UNIT:.98,SWIT:.82,SWQT:.64,SYSIT:.45,SYSQT:.3}, TCH={UNIT:.0005,SWIT:.01,SWQT:.03,SYSIT:.08,SYSQT:.15};
+
+/* ---------- synthetic measurements: release × process step × application × target × week ---------- */
+function build(rel){
+ const idx={},sf=rel.sf,sfm=Math.max(sf,.25);
+ PHASES.forEach((ph,i)=>{idx[ph.id]=[];APPS.forEach(a=>TARGETS.forEach(t=>{
+  if(!t.apps.includes(a.id))return;
+  const r=rng(hash(rel.id+ph.id+a.id+t.id)),R=Math.round;
+  const n=Math.max(6,R(ph.base*a.size*t.f*rel.size/3*(.85+.3*r())));
+  let trouble=0;
+  if(a.id==='AEB'&&t.id==='HPCB'&&i>=6)trouble=.16;      // intended hot spot: AEB tests on HPC-B
+  if(a.id==='PARK'&&ph.kind==='req')trouble=.09;          // intended hot spot: unstable PARK requirements
+  const mEnd=clamp(.995-(i*.052-a.off-t.off-(r()-.5)*.05+trouble)*sf,.05,1);
+  const planEnd=clamp(.99-i*.055*sf),delay=i*.55,jit=WEEKS12.map(()=>r()),q1=r(),q2=r();
+  const series=WEEKS12.map((_,w)=>{
+   const s=Math.pow(clamp((w+1-delay)/(12-delay)),.85),p=mEnd*s,o={total:n,planN:n*planEnd*s};
+   if(ph.kind==='req'){
+    o.approved=R(n*p);o.review=R((n-o.approved)*.6);o.draft=n-o.approved-o.review;
+    o.tbd=R(n*(1-p)*.15);o.changed=R(n*(.012*sfm+.06*(1-s)+trouble*.4*sf)*(.5+jit[w]));
+    o.trD=n;o.trN=R(n*clamp(.5+.5*p+.02));o.done=o.approved;
+    o.revN=R(n*clamp(p+.5*(1-p)*s));o.findings=R(n*(1-p)*.35);o.qual=R(n*(1-p)*.12+n*.01*q1*sfm);
+    o.vcN=R(n*clamp(p*.97+.02));o.asilN=R(n*clamp(.6+.4*p));
+    o.crOpen=R(n*.03*(1.2-p)*(.5+q2));o.crAgeS=o.crOpen*(6+18*q1*(1.1-s));
+    if(ph.id==='CRS'){o.agreedN=R(n*clamp(p*.98));o.clar=R(n*(1-p)*.2);}
+   }else if(ph.kind==='arch'){
+    o.reviewed=R(n*p);o.ifD=R(n*1.6);o.ifN=R(o.ifD*clamp(p+.06));o.findings=R(n*(1-p)*.5);
+    o.trD=n*3;o.trN=R(o.trD*clamp(.5+.5*p));o.done=o.reviewed;
+    o.ifAgrN=R(o.ifD*clamp(p*.95));o.dynN=R(n*clamp(p*.9));o.budN=R(n*clamp(p*.92+.03));o.saN=R(n*clamp(p*.85));
+    if(ph.id==='SWARCH')o.viol=R(n*.15*(1.1-p));
+   }else if(ph.kind==='impl'){
+    o.implemented=R(n*clamp(p+.07));o.reviewed=R(n*p);o.kloc=o.implemented*.42;
+    const im=o.implemented/n;o.misra=R(im*(n*(1-p)*1.9+n*.04*sfm));o.misraM=R(o.misra*.05);o.misraR=R(o.misra*.55);o.ccn=R(im*n*.07*(1.25-p));
+    o.trD=n;o.trN=R(n*clamp(.55+.45*p));o.done=o.reviewed;
+    o.ddN=R(n*clamp(p+.1));o.dev=R(n*.08*s);o.warn=R(im*n*(1-p)*.8);o.ccnS=o.implemented*(6+4*q1);o.nest=R(im*n*.04*(1.2-p));
+    o.buildN=14;o.buildOk=R(14*clamp(.8+.2*p-.05*q2));o.churn=n*.42*(.02*sfm+.1*(1-s))*(.5+jit[w]);
+   }else{
+    const st0=clamp(s*4);o.specified=R(n*clamp(p*1.1+.12*st0));o.automated=R(o.specified*AUTO[ph.id]);o.executed=R(n*clamp(p*1.1));
+    const fr=(.015+.06*(1-p))*sfm+trouble*sf;
+    o.failed=R(o.executed*fr);o.blocked=R(o.executed*.01*(1+i%3)*sfm);o.passed=o.executed-o.failed-o.blocked;o.notRun=n-o.executed;
+    o.trD=R(n*.55);o.trN=R(o.trD*clamp(.45*st0+.55*p));o.done=o.passed;
+    o.tcRevN=R(o.specified*clamp(p+.1));o.flaky=R(o.executed*.012*(.5+q1));o.durH=o.executed*TCH[ph.id];
+    o.regN=R(o.executed*.6);o.regOk=R(o.regN*clamp(1-fr*.7));
+    if(ph.id==='UNIT'){o.covD=n;o.covS=n*clamp(.62+.38*p);o.covB=n*clamp(.52+.46*p);o.covM=n*clamp(.4+.55*p);}
+    else o.benchS=n*clamp(.84+.14*q1-trouble*sf);
+    if(ph.id==='SWIT'||ph.id==='SYSIT'){o.ifcD=R(n*.4);o.ifcN=R(o.ifcD*clamp(.4+.6*p));}
+   }
+   o.dOpened=R(n*.09*s*(1.3-mEnd));o.dClosed=R(o.dOpened*clamp(.4+.55*s*mEnd+(1-Math.min(sf,1))*.05*s));
+   const op=o.dOpened-o.dClosed;o.dA=R(op*.12);o.dB=R(op*.38);o.dC=op-o.dA-o.dB;
+   o.dAgeS=op*(4+10*q2);o.reopen=R(o.dClosed*.06*(.5+q1));
+   return o;});
+  idx[ph.id].push({app:a.id,tg:t.id,series});
+ }));});
+ return idx;
+}
+const WEEKS12=Array.from({length:12});
+const DATA=Object.fromEntries(RELEASES.map(r=>[r.id,build(r)]));
+const cache=new Map();
+function agg(sc,id,w){
+ const key=sc.key+'|'+id+'|'+w;let o=cache.get(key);if(o)return o;o={total:0};
+ for(const rec of DATA[sc.rel][id])if(sc.apps.includes(rec.app)&&sc.targets.includes(rec.tg)){const s=rec.series[w];for(const k in s)o[k]=(o[k]||0)+s[k];}
+ o.pct=o.total?o.done/o.total:NaN;o.plan=o.total?o.planN/o.total:NaN;o.trace=o.trD?o.trN/o.trD:NaN;
+ o.open=(o.dA||0)+(o.dB||0)+(o.dC||0);cache.set(key,o);return o;
+}
+const scope=(apps,targets,rel)=>({apps,targets,rel:rel||REL.id,key:(rel||REL.id)+'/'+apps.join(',')+'/'+targets.join(',')});
+function rag(act,plan){if(!isFinite(act)||(plan<.02&&act<.02))return'na';const d=plan-act;return d<=.03?'ok':d<=.10?'warn':'bad';}
+const ragAbs=(v,g,y)=>!isFinite(v)?'na':v>=g?'ok':v>=y?'warn':'bad';
+const ragMax=(v,g,y)=>!isFinite(v)?'na':v<=g?'ok':v<=y?'warn':'bad';
+
+/* resource consumption per target */
+const RES=[{k:'cpu',n:'CPU load (max)',budget:80,u:'%',max:100},{k:'ram',n:'RAM usage',budget:85,u:'%',max:100},{k:'rom',n:'Flash/ROM usage',budget:90,u:'%',max:100},{k:'stack',n:'Stack (max)',budget:70,u:'%',max:100},{k:'boot',n:'Startup time',budget:250,u:' ms',max:400}];
+const RESBASE={HPCA:{cpu:[38,66],ram:[40,71],rom:[35,74],stack:[30,52],boot:[120,185]},HPCB:{cpu:[45,78],ram:[52,83],rom:[50,88],stack:[35,61],boot:[140,230]},RAD:{cpu:[50,87],ram:[48,79],rom:[40,69],stack:[38,66],boot:[150,265]}};
+function res(tg,k,w,rel){const b=RESBASE[tg]&&RESBASE[tg][k];if(!b)return NaN;const prog=rel.carry+(1-rel.carry)*Math.pow((w+1)/12,.8);return(b[0]+(b[1]-b[0])*prog)*rel.rf+(rng(hash(rel.id+tg+k+w))()-.5)*2;}
+
+/* ---------- state ---------- */
+const KEY='vcycle-dash-poc-v2',allApps=()=>APPS.map(a=>a.id),allTg=()=>TARGETS.map(t=>t.id);
+let REL=RL['R3.2'],WEEKS=REL.weeks,week=REL.now,dlgM=null,dlgNew=false;
+const wl=(i,r)=>{const k=(r||REL).weeks[i];return k.l+' / '+k.y;};
+
+/* ---------- chart building blocks ---------- */
+function spark(v,c='var(--accent)',W=84,H=22){
+ v=v.filter(isFinite);if(v.length<2)return'';const mx=Math.max(...v),mn=Math.min(...v),d=mx-mn||1;
+ const pts=v.map((y,i)=>(2+i*(W-4)/(v.length-1)).toFixed(1)+','+(H-3-(y-mn)/d*(H-6)).toFixed(1)).join(' ');
+ return`<svg viewBox="0 0 ${W} ${H}" style="width:${W}px;height:${H}px;flex:none"><polyline points="${pts}" fill="none" stroke="${c}" stroke-width="1.6"/></svg>`;
+}
+function stack(parts){return`<div class="stack">${parts.map(p=>p.v>0?`<i style="flex:${p.v};background:var(--${p.c})" title="${esc(p.l)}: ${nf(p.v)}"></i>`:'').join('')}</div>`;}
+function legend(items){return`<div class="legend">${items.map(([c,l])=>`<span><i style="background:${c}"></i>${esc(l)}</span>`).join('')}</div>`;}
+function bar(v,cls,mark){return`<div class="bar ${cls}"><i style="width:${clamp(v||0)*100}%"></i>${isFinite(mark)?`<b style="left:${clamp(mark)*100}%" title="Target ${pc(mark)}"></b>`:''}</div>`;}
+function lineChart(series,w,{pct=false,fmt=nf}={}){
+ const W=560,H=190,pl=40,pr=20,pt=10,pb=22,vals=series.flatMap(s=>s.v.slice(0,s.full?12:w+1)).filter(isFinite);
+ const max=pct?1:(Math.max(...vals,0)||1)*1.12,x=i=>pl+i*(W-pl-pr)/11,y=v=>pt+(H-pt-pb)*(1-v/max);
+ let s='';
+ for(let g=0;g<=4;g++){const v=max*g/4;s+=`<line class="gl" x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${pl-6}" y="${y(v)+3.5}" text-anchor="end">${pct?pc(v):fmt(v)}</text>`;}
+ WEEKS.forEach((k,i)=>{if(i%2===1)s+=`<text class="ax" x="${x(i)}" y="${H-6}" text-anchor="middle">${k.l}</text>`;});
+ series.forEach(se=>{const pts=se.v.slice(0,se.full?12:w+1).map((v,i)=>isFinite(v)?x(i).toFixed(1)+','+y(v).toFixed(1):'').filter(Boolean).join(' ');
+  s+=`<polyline points="${pts}" fill="none" stroke="${se.c}" stroke-width="2" ${se.dash?'stroke-dasharray="5 4"':''}/>`;});
+ s+=`<line x1="${x(w)}" x2="${x(w)}" y1="${pt}" y2="${H-pb}" stroke="var(--mute)" stroke-dasharray="2 3"/>`;
+ return`<svg viewBox="0 0 ${W} ${H}">${s}</svg>`+legend(series.map(se=>[se.c,se.l]));
+}
+const overWeeks=fn=>WEEKS12.map((_,w)=>fn(w));
+const sum=(sc,ids,k,w)=>ids.reduce((s,id)=>s+(agg(sc,id,w)[k]||0),0);
+
+/* ---------- widgets ---------- */
+function kpiData(sc,w){
+ const ph=ALL.map(id=>agg(sc,id,w)).filter(o=>o.total),avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:NaN,u=agg(sc,'UNIT',w),im=agg(sc,'IMPL',w);
+ return{mat:avg(ph.map(o=>o.pct)),plan:avg(ph.map(o=>o.plan)),reqAppr:sum(sc,REQ,'approved',w)/sum(sc,REQ,'total',w),
+  trace:sum(sc,ALL,'trN',w)/sum(sc,ALL,'trD',w),exec:sum(sc,TST,'executed',w)/sum(sc,TST,'total',w),tplan:sum(sc,TST,'planN',w)/sum(sc,TST,'total',w),
+  pass:sum(sc,TST,'passed',w)/sum(sc,TST,'executed',w),defA:sum(sc,ALL,'dA',w),defOpen:sum(sc,ALL,'dA',w)+sum(sc,ALL,'dB',w)+sum(sc,ALL,'dC',w),
+  covB:u.covD?u.covB/u.covD:NaN,misra:im.misra||0,misraRel:im.total?im.misra/im.total:NaN};
+}
+function wKpis({sc,w}){
+ const hist=overWeeks(i=>kpiData(sc,i)),k=hist[w],p=hist[Math.max(0,w-1)];
+ const T=[
+  ['Overall maturity (actual / plan)',pc(k.mat),rag(k.mat,k.plan),'Plan '+pc(k.plan),'mat',1],
+  ['Requirements approved',pc(k.reqAppr),ragAbs(k.reqAppr,.9,.8),'Target ≥ 90%','reqAppr',1],
+  ['Traceability overall',pc(k.trace),ragAbs(k.trace,.9,.8),'Target ≥ 90%','trace',1],
+  ['Test progress',pc(k.exec),rag(k.exec,k.tplan),'Plan '+pc(k.tplan),'exec',1],
+  ['Pass rate',pc(k.pass),ragAbs(k.pass,.95,.88),'Target ≥ 95%','pass',1],
+  ['Open defects',nf(k.defOpen),ragMax(k.defA,0,8),'critical: '+nf(k.defA),'defOpen',0],
+  ['Branch coverage (unit)',pc(k.covB),ragAbs(k.covB,.9,.8),'Target ≥ 90%','covB',1],
+  ['Open MISRA violations',nf(k.misra),ragMax(k.misraRel,.25,.6),'avg '+(isFinite(k.misraRel)?k.misraRel.toFixed(2):'–')+' per unit','misra',0]];
+ return`<div class="kpis">${T.map(([l,v,c,sub,key,isP])=>{const d=k[key]-p[key],ds=!isFinite(d)||w===0?'':(d>=0?'▲ ':'▼ ')+(isP?Math.abs(d*100).toFixed(1)+' pp':nf(Math.abs(d)));
+  return`<div class="kpi ${c}"><div class="l">${l}</div><div class="v">${v}</div><div class="d"><span>${sub}</span>${spark(hist.slice(0,w+1).map(h=>h[key]),'var(--c)',70,20)}</div><div class="d">${ds?ds+' vs. previous week':'&nbsp;'}</div></div>`;}).join('')}</div>`;
+}
+function wV({sc,w}){
+ const BW=220,BH=60,DY=86,DX=52,W=1100,H=14+5*DY+BH+34;
+ const pos=p=>({x:p.side==='L'?16+p.lvl*DX:W-16-BW-p.lvl*DX,y:14+p.lvl*DY});
+ let s='<defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="var(--mute)"/></marker></defs>';
+ // horizontal links: specification ↔ test level
+ PHASES.filter(p=>p.pair).forEach(p=>{const a=pos(PH[p.pair]),b=pos(p),o=agg(sc,p.id,w),y=a.y+BH/2,x1=a.x+BW,x2=b.x,cx=(x1+x2)/2,c=ragAbs(o.trace,.9,.75);
+  s+=`<line class="pl" x1="${x1}" y1="${y}" x2="${x2}" y2="${y}"/>`;
+  const py=x2-x1>170?y:a.y+BH+20;
+  s+=`<g class="${c}"><title>${esc(p.tr)}: ${nf(o.trN)} of ${nf(o.trD)} covered</title><rect class="pill" x="${cx-80}" y="${py-11}" width="160" height="22" rx="11" stroke="var(--c)"/><text class="pt" x="${cx}" y="${py+4}" text-anchor="middle">Test coverage ${pc(o.trace)}</text></g>`;});
+ const c0=pos(PH.CRS),px=W-16-BW;
+ s+=`<line class="pl" x1="${c0.x+BW}" y1="${c0.y+BH/2}" x2="${px}" y2="${c0.y+BH/2}"/><rect x="${px}" y="${c0.y}" width="${BW}" height="${BH}" rx="8" fill="none" stroke="var(--line)" stroke-dasharray="5 4"/><text class="ns" x="${px+BW/2}" y="${c0.y+27}" text-anchor="middle">Acceptance / validation</text><text class="ns" x="${px+BW/2}" y="${c0.y+43}" text-anchor="middle">outside the PoC scope</text>`;
+ const L=PHASES.filter(p=>p.side==='L'),Rr=PHASES.filter(p=>p.side==='R');
+ L.slice(0,-1).forEach(p=>{const a=pos(p),o=agg(sc,p.id,w),ax=a.x+DX+22;
+  s+=`<line class="ar" marker-end="url(#ah)" x1="${ax}" y1="${a.y+BH+1}" x2="${ax}" y2="${a.y+DY-2}"/><text class="ns" x="${ax-8}" y="${a.y+BH+17}" text-anchor="end"><title>${esc(p.tr)}</title>Trace ${pc(o.trace)}</text>`;});
+ Rr.slice(0,-1).forEach(p=>{const a=pos(p),ax=a.x+BW-22;s+=`<line class="ar" marker-end="url(#ah)" x1="${ax}" y1="${a.y-1}" x2="${ax}" y2="${a.y-DY+BH+2}"/>`;});
+ PHASES.forEach(p=>{const {x,y}=pos(p),o=agg(sc,p.id,w),c=rag(o.pct,o.plan),bw=BW-24;
+  s+=`<g class="node ${c}" data-act="phase" data-id="${p.id}" tabindex="0"><title>${esc(p.name)} – ${nf(o.done)} of ${nf(o.total)} ${p.unit} completed. Click for detail metrics.</title>
+  <rect class="nb" x="${x}" y="${y}" width="${BW}" height="${BH}" rx="8"/><rect x="${x}" y="${y+6}" width="5" height="${BH-12}" rx="2.5" fill="var(--c)"/>
+  <text class="nt" x="${x+14}" y="${y+19}">${esc(p.name)}</text><text class="na2" x="${x+BW-10}" y="${y+19}" text-anchor="end">${p.aspice}</text>
+  <text class="nv" x="${x+14}" y="${y+42}">${pc(o.pct)}</text><text class="ns" x="${x+66}" y="${y+41}">Plan ${pc(o.plan)}</text>
+  <text class="ns" x="${x+BW-10}" y="${y+41}" text-anchor="end">${nf(o.open)} open defects</text>
+  <rect class="pbg" x="${x+14}" y="${y+49}" width="${bw}" height="4" rx="2"/><rect x="${x+14}" y="${y+49}" width="${bw*clamp(o.pct||0)}" height="4" rx="2" fill="var(--c)"/>
+  ${isFinite(o.plan)?`<rect class="pm" x="${x+13+bw*clamp(o.plan)}" y="${y+46.5}" width="2" height="9"/>`:''}</g>`;});
+ return`<svg viewBox="0 0 ${W} ${H}">${s}</svg>`+legend([['var(--ok)','on plan (≤ 3 pp below plan)'],['var(--warn)','at risk (≤ 10 pp)'],['var(--bad)','critical (> 10 pp)'],['var(--na)','not started'],['var(--text)','plan marker on the bar']])+
+ `<div class="legend">Percentage = completed share of the process step (approved, reviewed, or test passed). Click a process step to open its detail metrics.</div>`;
+}
+function wPhaseTable({sc,w}){
+ return`<table><tr><th></th><th>Process step</th><th class="n">Scope</th><th class="n">Actual</th><th class="n">Plan</th><th class="n">Δ pp</th><th>Progress</th><th class="n">Trace</th><th class="n">Defects</th><th>Trend</th></tr>${PHASES.map(p=>{
+  const o=agg(sc,p.id,w),c=rag(o.pct,o.plan),d=(o.pct-o.plan)*100;
+  return`<tr class="click ${c}" data-act="phase" data-id="${p.id}"><td><span class="dot"></span></td><td><span class="mut">${p.aspice}</span> ${esc(p.name)}</td><td class="n">${nf(o.total)}</td><td class="n">${pc(o.pct)}</td><td class="n">${pc(o.plan)}</td><td class="n">${isFinite(d)?(d>=0?'+':'')+d.toFixed(0):'–'}</td><td>${bar(o.pct,c,o.plan)}</td><td class="n">${pc(o.trace)}</td><td class="n">${nf(o.open)}</td><td>${spark(overWeeks(i=>agg(sc,p.id,i).pct).slice(0,w+1),'var(--c)',70,18)}</td></tr>`;}).join('')}</table>`;
+}
+function wTrace({sc,w}){
+ return`<table>${PHASES.map(p=>{const o=agg(sc,p.id,w),c=ragAbs(o.trace,.9,.75);
+  return`<tr class="${c}"><td>${esc(p.tr)}</td><td style="width:36%">${bar(o.trace,c)}</td><td class="n">${pc(o.trace)}</td><td class="n mut">${nf(o.trD-o.trN)} open</td></tr>`;}).join('')}</table>
+  <div class="legend">Target ≥ 90% per link, bidirectional traceability according to Automotive SPICE.</div>`;
+}
+function wReqStatus({sc,w}){
+ return`<table><tr><th>Level</th><th style="width:40%">Status</th><th class="n">Total</th><th class="n">Approved</th><th class="n">TBD</th><th class="n">Changes/week</th></tr>${REQ.map(id=>{const o=agg(sc,id,w);
+  return`<tr class="click" data-act="phase" data-id="${id}"><td>${esc(PH[id].name)}</td><td>${stack([{v:o.approved,c:'ok',l:'Approved'},{v:o.review,c:'c1',l:'In review'},{v:o.draft,c:'na',l:'Draft'}])}</td><td class="n">${nf(o.total)}</td><td class="n">${pc(o.approved/o.total)}</td><td class="n">${nf(o.tbd)}</td><td class="n">${nf(o.changed)} <span class="mut">(${pc(o.changed/o.total)})</span></td></tr>`;}).join('')}</table>`
+  +legend([['var(--ok)','Approved'],['var(--c1)','In review'],['var(--na)','Draft']]);
+}
+function wReqStab({sc,w}){
+ const C=['var(--c1)','var(--c2)','var(--c4)'];
+ return lineChart(REQ.map((id,i)=>({l:PH[id].name+' – change rate',c:C[i],v:overWeeks(k=>{const o=agg(sc,id,k);return o.changed/o.total;})})),w,{fmt:v=>(v*100).toFixed(1)+'%'});
+}
+function wTestStatus({sc,w}){
+ return`<table><tr><th>Test level</th><th style="width:38%">Result</th><th class="n">Planned</th><th class="n">Executed</th><th class="n">Pass rate</th><th class="n">Automated</th></tr>${TST.map(id=>{const o=agg(sc,id,w);
+  return`<tr class="click" data-act="phase" data-id="${id}"><td><span class="mut">${PH[id].aspice}</span> ${esc(PH[id].name)}</td><td>${stack([{v:o.passed,c:'ok',l:'Passed'},{v:o.failed,c:'bad',l:'Failed'},{v:o.blocked,c:'warn',l:'Blocked'},{v:o.notRun,c:'na',l:'Not run'}])}</td><td class="n">${nf(o.total)}</td><td class="n">${pc(o.executed/o.total)}</td><td class="n">${pc(o.passed/o.executed)}</td><td class="n">${pc(o.automated/o.specified)}</td></tr>`;}).join('')}</table>`
+  +legend([['var(--ok)','Passed'],['var(--bad)','Failed'],['var(--warn)','Blocked'],['var(--na)','Not run']]);
+}
+function wTestTrend({sc,w}){
+ return lineChart([{l:'Planned',c:'var(--mute)',dash:1,full:1,v:overWeeks(k=>sum(sc,TST,'planN',k))},{l:'Executed',c:'var(--c1)',v:overWeeks(k=>sum(sc,TST,'executed',k))},{l:'Passed',c:'var(--ok)',v:overWeeks(k=>sum(sc,TST,'passed',k))},{l:'Failed',c:'var(--bad)',v:overWeeks(k=>sum(sc,TST,'failed',k))}],w);
+}
+function wDefTrend({sc,w}){
+ return lineChart([{l:'Reported (cumulative)',c:'var(--c2)',v:overWeeks(k=>sum(sc,ALL,'dOpened',k))},{l:'Closed (cumulative)',c:'var(--ok)',v:overWeeks(k=>sum(sc,ALL,'dClosed',k))},{l:'Open',c:'var(--bad)',v:overWeeks(k=>sum(sc,ALL,'dOpened',k)-sum(sc,ALL,'dClosed',k))}],w);
+}
+function wDefects({sc,w}){
+ const mx=Math.max(1,...ALL.map(id=>agg(sc,id,w).open));
+ return`<table><tr><th>Found in</th><th style="width:45%">Open by severity</th><th class="n">A</th><th class="n">B</th><th class="n">C</th><th class="n">Total</th></tr>${PHASES.map(p=>{const o=agg(sc,p.id,w);
+  return`<tr><td><span class="mut">${p.aspice}</span> ${esc(p.name)}</td><td><div style="width:${Math.max(2,o.open/mx*100)}%">${stack([{v:o.dA,c:'bad',l:'A – critical'},{v:o.dB,c:'warn',l:'B – major'},{v:o.dC,c:'c1',l:'C – minor'}])}</div></td><td class="n">${nf(o.dA)}</td><td class="n">${nf(o.dB)}</td><td class="n">${nf(o.dC)}</td><td class="n">${nf(o.open)}</td></tr>`;}).join('')}</table>`
+  +legend([['var(--bad)','A – critical'],['var(--warn)','B – major'],['var(--c1)','C – minor']]);
+}
+function wCode({sc,w}){
+ const u=agg(sc,'UNIT',w),im=agg(sc,'IMPL',w),asilD=sc.apps.some(a=>APPS.find(x=>x.id===a).asil==='D');
+ const rows=[['Statement coverage',u.covS/u.covD,.95],['Branch coverage',u.covB/u.covD,.9],['MC/DC'+(asilD?' (required for ASIL D)':''),u.covM/u.covD,.85]];
+ return`<table>${rows.map(([l,v,t])=>{const c=ragAbs(v,t,t-.1);return`<tr class="${c}"><td>${l}</td><td style="width:45%">${bar(v,c,t)}</td><td class="n">${pc(v)}</td><td class="n mut">Target ${pc(t)}</td></tr>`;}).join('')}</table>
+ <div class="tiles"><div class="tile"><div class="l">Code size</div><div class="v">${f1(im.kloc)} kLOC</div></div>
+ <div class="tile"><div class="l">Units implemented</div><div class="v">${pc(im.implemented/im.total)}</div></div>
+ <div class="tile"><div class="l">Open MISRA violations</div><div class="v">${nf(im.misra)}</div></div>
+ <div class="tile"><div class="l">Units with CCN &gt; 15</div><div class="v">${nf(im.ccn)}</div></div></div>
+ <div class="legend" style="align-items:center">MISRA trend ${spark(overWeeks(k=>agg(sc,'IMPL',k).misra).slice(0,w+1),'var(--warn)',160,24)}</div>`;
+}
+function heat(rows,mk,note){
+ return`<table class="heat"><tr><th></th>${PHASES.map(p=>`<th class="c" title="${esc(p.name)}">${p.aspice}</th>`).join('')}</tr>${rows.filter(r=>{const m=mk(r);return agg(m.sc,'CRS',m.w).total;}).map(r=>{const m=mk(r);
+  return`<tr ${r.act||''}><td title="${esc(r.desc||r.name)}"><b>${esc(r.short||r.id)}</b> <span class="mut">${esc(r.sub||'')}</span></td>${PHASES.map(p=>{const o=agg(m.sc,p.id,m.w),c=rag(o.pct,o.plan);
+   return`<td class="h ${c}" title="${esc(r.name||r.id)} · ${esc(p.name)}: actual ${pc(o.pct)}, plan ${pc(o.plan)}">${o.total?Math.round(o.pct*100):'–'}</td>`;}).join('')}</tr>`;}).join('')}</table>
+  <div class="legend">${note||'Cell value = maturity in %, colour = deviation from plan.'}</div>`;
+}
+function wHeatApp({sc,w}){return heat(APPS.filter(a=>sc.apps.includes(a.id)).map(a=>({...a,short:a.id,sub:'ASIL '+a.asil})),r=>({sc:scope([r.id],sc.targets,sc.rel),w}));}
+function wHeatTarget({sc,w}){return heat(TARGETS.filter(t=>sc.targets.includes(t.id)).map(t=>({...t,short:t.name})),r=>({sc:scope(sc.apps,[r.id],sc.rel),w}));}
+function wRelHeat({sc}){return heat(RELEASES.map(r=>({...r,name:r.id,sub:r.status+' · '+r.weeks[r.now].l,act:`class="click${r.id===REL.id?' sel':''}" data-act="rel" data-id="${r.id}"`})),r=>({sc:scope(sc.apps,sc.targets,r.id),w:r.now}),
+ 'Each release at its latest reporting week. Cell value = maturity in %, colour = deviation from plan. Click a row to switch the release.');}
+function wRelCompare({sc}){
+ return`<table><tr><th>Release</th><th>Status</th><th>Reporting week</th><th class="n">Maturity</th><th class="n">Plan</th><th style="width:14%">Progress</th><th class="n">Req. approved</th><th class="n">Traceability</th><th class="n">Test progress</th><th class="n">Pass rate</th><th class="n">Branch cov.</th><th class="n">Open defects</th><th class="n">Critical</th><th class="n">MISRA</th></tr>${RELEASES.map(r=>{
+  const k=kpiData(scope(sc.apps,sc.targets,r.id),r.now),c=rag(k.mat,k.plan);
+  return`<tr class="click ${c}${r.id===REL.id?' sel':''}" data-act="rel" data-id="${r.id}"><td><span class="dot"></span> <b>${r.id}</b></td><td>${r.status}</td><td>${wl(r.now,r)}</td><td class="n">${pc(k.mat)}</td><td class="n">${pc(k.plan)}</td><td>${bar(k.mat,c,k.plan)}</td><td class="n">${pc(k.reqAppr)}</td><td class="n">${pc(k.trace)}</td><td class="n">${pc(k.exec)}</td><td class="n">${pc(k.pass)}</td><td class="n">${pc(k.covB)}</td><td class="n">${nf(k.defOpen)}</td><td class="n">${nf(k.defA)}</td><td class="n">${nf(k.misra)}</td></tr>`;}).join('')}</table>
+  <div class="legend">Each release at its latest reporting week, for the applications and targets of this dashboard. Click a row to switch the release.</div>`;
+}
+function wRes({sc,w}){
+ const tg=TARGETS.filter(t=>sc.targets.includes(t.id)),rel=RL[sc.rel];
+ return`<table><tr><th>Target</th>${RES.map(r=>`<th>${r.n} <span class="mut">· budget ${r.budget}${r.u}</span></th>`).join('')}</tr>${tg.map(t=>`<tr><td><b>${esc(t.name)}</b><br><span class="mut">${esc(t.desc)}</span></td>${RES.map(r=>{
+  const v=res(t.id,r.k,w,rel);if(!isFinite(v))return`<td class="mut">not applicable</td>`;const c=ragMax(v,r.budget*.9,r.budget);
+  return`<td class="${c}"><div style="display:flex;justify-content:space-between;margin-bottom:5px"><b>${v.toFixed(0)}${r.u}</b>${spark(overWeeks(k=>res(t.id,r.k,k,rel)).slice(0,w+1),'var(--c)',60,16)}</div>${bar(v/r.max,c,r.budget/r.max)}</td>`;}).join('')}</tr>`).join('')}</table>
+  <div class="legend">Green up to 90% of the budget, yellow up to the budget, red above it. The marker on the bar shows the budget.</div>`;
+}
+
+/* ---------- detail metrics per process step ---------- */
+function detailGroups(p,o){
+ const G=[],T=o.total,days=x=>f1(x,' d');
+ if(p.kind==='req'){
+  G.push({t:'Volume & status',rows:[['Requirements total',nf(T)],['Approved',nf(o.approved),rag(o.pct,o.plan),pc(o.pct)+' · plan '+pc(o.plan)],['In review',nf(o.review),'',pc(o.review/T)],['Draft',nf(o.draft),'',pc(o.draft/T)],['Open TBD / TBC',nf(o.tbd),ragMax(o.tbd/T,.02,.06),'target ≤ 2%']]});
+  G.push({t:'Quality',rows:[['Review coverage',pc(o.revN/T),ragAbs(o.revN/T,.95,.8),'target ≥ 95%'],['Open review findings',nf(o.findings),ragMax(o.findings/T,.03,.1)],['Quality rule violations',nf(o.qual),ragMax(o.qual/T,.02,.05),'ambiguous, not atomic'],['Verification criteria defined',pc(o.vcN/T),ragAbs(o.vcN/T,.9,.75),'target ≥ 90%'],['Safety attribute (ASIL) assigned',pc(o.asilN/T),ragAbs(o.asilN/T,.95,.8),'target ≥ 95%']]});
+  G.push({t:'Stability',rows:[['Changed this week',nf(o.changed)],['Volatility',f1(o.changed/T*100,'%'),ragMax(o.changed/T,.03,.06),'target ≤ 3% per week'],['Open change requests',nf(o.crOpen)],['Average age of open change requests',days(o.crAgeS/o.crOpen),ragMax(o.crAgeS/o.crOpen,10,20),'target ≤ 10 d']]});
+  const tr=[[p.tr,pc(o.trace),ragAbs(o.trace,.9,.75),'target ≥ 90%'],['Requirements without link',nf(o.trD-o.trN)]];
+  if(p.id==='CRS')tr.push(['Agreed with customer',pc(o.agreedN/T),ragAbs(o.agreedN/T,.9,.75),'target ≥ 90%'],['Open clarification points with customer',nf(o.clar),ragMax(o.clar/T,.02,.08)]);
+  G.push({t:p.id==='CRS'?'Traceability & customer agreement':'Traceability',rows:tr});
+ }else if(p.kind==='arch'){
+  G.push({t:'Volume & status',rows:[[p.unit[0].toUpperCase()+p.unit.slice(1)+' total',nf(T)],['Reviewed and released',nf(o.reviewed),rag(o.pct,o.plan),pc(o.pct)+' · plan '+pc(o.plan)],['Open review findings',nf(o.findings),ragMax(o.findings/T,.05,.2)]]});
+  G.push({t:'Interfaces',rows:[['Interfaces identified',nf(o.ifD)],['Interfaces specified',pc(o.ifN/o.ifD),ragAbs(o.ifN/o.ifD,.9,.75),'target ≥ 90%'],['Agreed with interface partners',pc(o.ifAgrN/o.ifD),ragAbs(o.ifAgrN/o.ifD,.85,.7),'target ≥ 85%']]});
+  const dc=[[p.tr,pc(o.trace),ragAbs(o.trace,.9,.75),'target ≥ 90%'],['Dynamic behaviour modelled',pc(o.dynN/T),ragAbs(o.dynN/T,.8,.6),'target ≥ 80%'],['Resource budgets assigned',pc(o.budN/T),ragAbs(o.budN/T,.85,.7),'target ≥ 85%'],['Safety analysis completed',pc(o.saN/T),ragAbs(o.saN/T,.8,.6),'FMEA / DFA · target ≥ 80%']];
+  if(p.id==='SWARCH')dc.push(['Architecture rule violations in code',nf(o.viol),ragMax(o.viol/T,.03,.08)]);
+  G.push({t:'Design completeness',rows:dc});
+ }else if(p.kind==='impl'){
+  G.push({t:'Construction',rows:[['Units total',nf(T)],['Detailed design completed',pc(o.ddN/T),ragAbs(o.ddN/T,.9,.75)],['Implemented',pc(o.implemented/T),'',nf(o.implemented)+' units'],['Code review completed',nf(o.reviewed),rag(o.pct,o.plan),pc(o.pct)+' · plan '+pc(o.plan)],['Code size',f1(o.kloc,' kLOC')],['Code churn this week',f1(o.churn,' kLOC'),ragMax(o.churn/o.kloc,.05,.1)]]});
+  G.push({t:'Static analysis',rows:[['Open MISRA violations',nf(o.misra),ragMax(o.misra/T,.25,.6),f1(o.misra/T)+' per unit'],['… mandatory rules',nf(o.misraM),ragMax(o.misraM,0,0),'target 0'],['… required rules',nf(o.misraR)],['… advisory rules',nf(o.misra-o.misraM-o.misraR)],['Approved deviations',nf(o.dev)],['Compiler warnings',nf(o.warn),ragMax(o.warn/T,.05,.2)]]});
+  G.push({t:'Complexity & build',rows:[['Average cyclomatic complexity',f1(o.ccnS/o.implemented),ragMax(o.ccnS/o.implemented,10,15),'target ≤ 10'],['Units with CCN > 15',nf(o.ccn),ragMax(o.ccn/T,.03,.07)],['Units with nesting depth > 4',nf(o.nest),ragMax(o.nest/T,.02,.05)],['CI build success rate',pc(o.buildOk/o.buildN),ragAbs(o.buildOk/o.buildN,.95,.85),'last 7 days · target ≥ 95%'],[p.tr,pc(o.trace),ragAbs(o.trace,.9,.75),'target ≥ 90%']]});
+ }else{
+  G.push({t:'Test specification',rows:[['Test cases planned',nf(T)],['Specified',nf(o.specified),ragAbs(o.specified/T,.9,.7),pc(o.specified/T)],['Test cases reviewed',pc(o.tcRevN/o.specified),ragAbs(o.tcRevN/o.specified,.9,.7),'target ≥ 90%'],['Automated',pc(o.automated/o.specified),'',nf(o.automated)+' test cases']]});
+  G.push({t:'Execution',rows:[['Executed',nf(o.executed),'',pc(o.executed/T)],['Passed',nf(o.passed),rag(o.pct,o.plan),pc(o.pct)+' · plan '+pc(o.plan)],['Failed',nf(o.failed)],['Blocked',nf(o.blocked)],['Not run',nf(o.notRun)],['Pass rate',pc(o.passed/o.executed),ragAbs(o.passed/o.executed,.95,.88),'target ≥ 95%'],['Regression pass rate',pc(o.regOk/o.regN),ragAbs(o.regOk/o.regN,.97,.9),'target ≥ 97%'],['Flaky test cases',nf(o.flaky),ragMax(o.flaky/o.executed,.01,.03)],['Duration of a full run',f1(o.durH,' h')]]});
+  const cv=[[p.tr,pc(o.trace),ragAbs(o.trace,.9,.75),'target ≥ 90%']];
+  if(p.id==='UNIT')cv.push(['Statement coverage',pc(o.covS/o.covD),ragAbs(o.covS/o.covD,.95,.85),'target ≥ 95%'],['Branch coverage',pc(o.covB/o.covD),ragAbs(o.covB/o.covD,.9,.8),'target ≥ 90%'],['MC/DC',pc(o.covM/o.covD),ragAbs(o.covM/o.covD,.85,.75),'target ≥ 85%']);
+  if(o.ifcD)cv.push(['Interface coverage',pc(o.ifcN/o.ifcD),ragAbs(o.ifcN/o.ifcD,.9,.75),'target ≥ 90%']);
+  if(isFinite(o.benchS))cv.push(['Test environment availability',pc(o.benchS/T),ragAbs(o.benchS/T,.9,.8),'target ≥ 90%']);
+  G.push({t:'Coverage & environment',rows:cv});
+ }
+ const op=o.open;
+ G.push({t:'Defects found in this step',rows:[['Open defects',nf(op),ragMax(o.dA,0,3),'A '+nf(o.dA)+' · B '+nf(o.dB)+' · C '+nf(o.dC)],['Reported (cumulative)',nf(o.dOpened)],['Closed (cumulative)',nf(o.dClosed),'',pc(o.dClosed/o.dOpened)+' closure rate'],['Average age of open defects',days(o.dAgeS/op),ragMax(o.dAgeS/op,7,14),'target ≤ 7 d'],['Reopened defects',nf(o.reopen),ragMax(o.reopen/o.dClosed,.05,.1),'target ≤ 5%']]});
+ return G;
+}
+function detailHtml(sc,id,w,d){
+ const p=PH[id],o=agg(sc,id,w),c=rag(o.pct,o.plan),sv=(o.pct-o.plan)*100;
+ if(!o.total)return'<div class="mut">No data for this process step in the selected scope.</div>';
+ const tile=(l,v,cls,sub)=>`<div class="kpi ${cls||'na'}"><div class="l">${l}</div><div class="v">${v}</div><div class="d">${sub||'&nbsp;'}</div></div>`;
+ const brk=(list,mk,lab)=>`<table>${list.map(x=>{const q=agg(mk(x),id,w),cc=rag(q.pct,q.plan);return q.total?`<tr class="${cc}"><td><span class="dot"></span> ${esc(lab(x))}</td><td style="width:32%">${bar(q.pct,cc,q.plan)}</td><td class="n">${pc(q.pct)}</td><td class="n mut">${nf(q.open)} def.</td></tr>`:'';}).join('')}</table>`;
+ return`<div class="kpis k6">${tile('Maturity (actual)',pc(o.pct),c,nf(o.done)+' of '+nf(o.total)+' '+p.unit)}${tile('Plan',pc(o.plan),'na',wl(w,RL[sc.rel]))}${tile('Schedule variance',(sv>=0?'+':'')+sv.toFixed(0)+' pp',c,'actual minus plan')}${tile('Traceability',pc(o.trace),ragAbs(o.trace,.9,.75),'target ≥ 90%')}${tile('Open defects',nf(o.open),ragMax(o.dA,0,3),'critical: '+nf(o.dA))}${tile('Scope',nf(o.total),'na',p.unit)}</div>
+ <div class="dg">${detailGroups(p,o).map(g=>`<div class="card"><h4>${esc(g.t)}</h4><table>${g.rows.map(([l,v,cls,note])=>`<tr class="${cls||''}"><td>${esc(l)}</td><td class="n"><b>${v}</b></td><td class="n mut">${esc(note||'')}</td><td style="width:14px">${cls?'<span class="dot"></span>':''}</td></tr>`).join('')}</table></div>`).join('')}
+ <div class="card"><h4>Maturity trend</h4>${lineChart([{l:'Plan',c:'var(--mute)',dash:1,full:1,v:overWeeks(k=>agg(sc,id,k).plan)},{l:'Actual',c:'var(--accent)',v:overWeeks(k=>agg(sc,id,k).pct)}],w,{pct:true})}</div>
+ <div class="card"><h4>By application</h4>${brk(APPS.filter(a=>sc.apps.includes(a.id)),a=>scope([a.id],sc.targets,sc.rel),a=>a.id+' · '+a.name)}</div>
+ <div class="card"><h4>By target</h4>${brk(TARGETS.filter(t=>sc.targets.includes(t.id)),t=>scope(sc.apps,[t.id],sc.rel),t=>t.name+' · '+t.desc)}</div></div>`;
+}
+function wStep({sc,w,d}){
+ const id=PH[d.step]?d.step:'SWRS';
+ return`<div class="tabs">${PHASES.map(p=>{const o=agg(sc,p.id,w);return`<button data-act="step" data-id="${p.id}" class="${p.id===id?'on':''} ${rag(o.pct,o.plan)}"><span class="dot"></span> <span>${p.aspice}</span>${esc(p.name)}</button>`;}).join('')}</div>`+detailHtml(sc,id,w,d);
+}
+const WIDGETS=[
+ {id:'kpis',name:'Key figures',desc:'Maturity, trace, tests, defects',span:12,fn:wKpis},
+ {id:'vmodel',name:'V-model',desc:'Process steps with actual/plan and test coverage',span:12,fn:wV},
+ {id:'stepDetail',name:'Process step details',desc:'Detail metrics of one process step',span:12,fn:wStep},
+ {id:'relCompare',name:'Release comparison',desc:'Key figures of all releases',span:12,fn:wRelCompare},
+ {id:'phaseTable',name:'Process step status',desc:'Table of all process steps',span:7,fn:wPhaseTable},
+ {id:'trace',name:'Traceability chain',desc:'Coverage per link',span:5,fn:wTrace},
+ {id:'heatApp',name:'Maturity per application',desc:'Heat map application × step',span:6,fn:wHeatApp},
+ {id:'heatTarget',name:'Maturity per target',desc:'Heat map target × step',span:6,fn:wHeatTarget},
+ {id:'relHeat',name:'Maturity per release',desc:'Heat map release × step',span:6,fn:wRelHeat},
+ {id:'reqStatus',name:'Requirements status',desc:'Status, TBD, changes',span:6,fn:wReqStatus},
+ {id:'reqStab',name:'Requirements stability',desc:'Changed requirements per week',span:6,fn:wReqStab},
+ {id:'testStatus',name:'Test status per level',desc:'Result, pass rate, automation',span:6,fn:wTestStatus},
+ {id:'testTrend',name:'Test progress',desc:'Trend against plan',span:6,fn:wTestTrend},
+ {id:'defTrend',name:'Defect trend',desc:'Reported, closed, open',span:6,fn:wDefTrend},
+ {id:'defects',name:'Open defects',desc:'By process step and severity',span:6,fn:wDefects},
+ {id:'code',name:'Code quality',desc:'Coverage, MISRA, complexity',span:6,fn:wCode},
+ {id:'resources',name:'Target resources',desc:'CPU, RAM, ROM, stack, startup',span:12,fn:wRes}];
+const WD=Object.fromEntries(WIDGETS.map(x=>[x.id,x]));
+const TYPES={v:{name:'V-model',widgets:['kpis','vmodel','phaseTable','trace','heatApp','heatTarget','defTrend','testTrend']},
+ app:{name:'Application',widgets:['kpis','vmodel','reqStatus','reqStab','testStatus','heatTarget','defects','code']},
+ target:{name:'Target',widgets:['kpis','resources','testStatus','testTrend','heatApp','code','defects','defTrend']},
+ step:{name:'Process step',widgets:['stepDetail','heatApp','heatTarget']},
+ release:{name:'Release',widgets:['relCompare','relHeat','phaseTable']},
+ custom:{name:'Custom',widgets:['kpis']}};
+
+const defaults=()=>({theme:'dark',active:'d1',release:'R3.2',dashboards:[
+ {id:'d1',name:'Whole project',type:'v',apps:allApps(),targets:allTg(),widgets:[...TYPES.v.widgets]},
+ {id:'d2',name:'AEB Emergency Braking',type:'app',apps:['AEB'],targets:allTg(),widgets:[...TYPES.app.widgets]},
+ {id:'d3',name:'ACC Adaptive Cruise Control',type:'app',apps:['ACC'],targets:allTg(),widgets:[...TYPES.app.widgets]},
+ {id:'d4',name:'HPC-B base variant',type:'target',apps:allApps(),targets:['HPCB'],widgets:[...TYPES.target.widgets]},
+ {id:'d5',name:'Radar ECU',type:'target',apps:allApps(),targets:['RAD'],widgets:[...TYPES.target.widgets]},
+ {id:'d6',name:'Process step details',type:'step',step:'SWRS',apps:allApps(),targets:allTg(),widgets:[...TYPES.step.widgets]},
+ {id:'d7',name:'Release comparison',type:'release',apps:allApps(),targets:allTg(),widgets:[...TYPES.release.widgets]}]});
+function valid(d){return d&&typeof d.name==='string'&&TYPES[d.type]&&Array.isArray(d.apps)&&Array.isArray(d.targets)&&Array.isArray(d.widgets);}
+function clean(d){return{id:String(d.id||'d'+Date.now().toString(36)),name:d.name.slice(0,80),type:d.type,step:PH[d.step]?d.step:'SWRS',apps:d.apps.filter(a=>APPS.some(x=>x.id===a)),targets:d.targets.filter(t=>TARGETS.some(x=>x.id===t)),widgets:d.widgets.filter(x=>WD[x])};}
+let st;try{st=JSON.parse(localStorage.getItem(KEY));if(!st||!Array.isArray(st.dashboards)||!st.dashboards.length)throw 0;st.dashboards=st.dashboards.filter(valid).map(clean);}catch(e){st=defaults();}
+if(st.dashboards.some(d=>d.id===location.hash.slice(1)))st.active=location.hash.slice(1);
+function setRel(id){REL=RL[id]||RL['R3.2'];WEEKS=REL.weeks;week=REL.now;st.release=REL.id;}
+setRel(st.release);
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st));}catch(e){}};
+const cur=()=>st.dashboards.find(d=>d.id===st.active)||st.dashboards[0];
+const closeDrawer=()=>$('#drawer').classList.remove('open');
+
+/* ---------- rendering ---------- */
+function render(){
+ document.documentElement.dataset.theme=st.theme;
+ const d=cur();
+ $('#side').innerHTML=`<h1>V-cycle metrics</h1><div class="proj">${esc(PROJECT.name)}</div>
+  <button class="pri" data-act="new">+ New dashboard</button>
+  ${Object.entries(TYPES).map(([t,T])=>{const l=st.dashboards.filter(x=>x.type===t);return l.length?`<div class="grp">${T.name}</div>`+l.map(x=>`<a class="${d&&x.id===d.id?'on':''}" data-act="open" data-id="${esc(x.id)}" title="${esc(x.name)}">${esc(x.name)}</a>`).join(''):'';}).join('')}
+  <div class="foot"><button data-act="import">Import dashboard</button><button data-act="reset">Reset demo</button><button data-act="theme">${st.theme==='dark'?'Light theme':'Dark theme'}</button>
+  <div class="note">PoC with synthetic demo data. Dashboards are stored in the local storage of the browser.</div></div>`;
+ if(!d){$('#top').innerHTML='<h2>No dashboard available</h2>';$('#grid').innerHTML='';return;}
+ const chip=(sel,all,l)=>`<span class="badge" title="${esc(sel.map(i=>all.find(x=>x.id===i).name).join(', '))}">${l}: ${sel.length===all.length?'all':esc(sel.map(i=>all.find(x=>x.id===i).name.length>12?i:all.find(x=>x.id===i).name).join(', '))}</span>`;
+ $('#top').innerHTML=`<h2>${esc(d.name)}</h2><span class="badge t">${TYPES[d.type].name} dashboard</span>${chip(d.apps,APPS,'Applications')}${chip(d.targets,TARGETS,'Targets')}<span class="badge">${REL.id}: ${REL.status}</span><span class="sp"></span>
+  <label class="mut">Release <select id="rel">${RELEASES.map(r=>`<option value="${r.id}" ${r.id===REL.id?'selected':''}>${r.id} · ${r.status}</option>`).join('')}</select></label>
+  <label class="mut">Reporting week <select id="wk">${WEEKS.slice(0,REL.now+1).map((k,i)=>`<option value="${i}" ${i===week?'selected':''}>${wl(i)}</option>`).join('')}</select></label>
+  <button data-act="edit">Configure</button><button data-act="dup">Duplicate</button><button data-act="export">Export</button><button data-act="del">Delete</button>`;
+ const ctx={sc:scope(d.apps,d.targets),w:week,d};
+ $('#grid').innerHTML=d.widgets.map((id,i)=>{const W=WD[id];let body;try{body=W.fn(ctx);}catch(e){body=`<div class="err">Widget error: ${esc(e.message)}</div>`;}
+  return`<article class="w" style="--s:${W.span}"><header><h3>${W.name}<small>${W.desc}</small></h3><span class="ctl"><button class="ghost" data-act="up" data-i="${i}" title="Move forward">↑</button><button class="ghost" data-act="down" data-i="${i}" title="Move back">↓</button><button class="ghost" data-act="rm" data-i="${i}" title="Remove widget">✕</button></span></header>${body}</article>`;}).join('')
+  ||'<article class="w" style="--s:12">This dashboard has no widgets yet. Use “Configure” to add widgets.</article>';
+}
+function drawer(id){
+ const d=cur(),sc=scope(d.apps,d.targets),p=PH[id];
+ $('#drawer').innerHTML=`<div style="display:flex;align-items:start;gap:8px;margin-bottom:14px"><div style="flex:1"><span class="badge">${p.aspice}</span><h3 style="margin-top:6px">${esc(p.name)}</h3><div class="mut">${REL.id} · ${wl(week)} · ${esc(d.name)}</div></div><button data-act="close">✕</button></div>${detailHtml(sc,id,week,d)}`;
+ $('#drawer').classList.add('open');
+}
+/* ---------- configuration dialog ---------- */
+function openDlg(d){
+ dlgNew=!d;dlgM=d?JSON.parse(JSON.stringify(d)):{id:'d'+Date.now().toString(36),name:'',type:'v',step:'SWRS',apps:allApps(),targets:allTg(),widgets:[...TYPES.v.widgets]};
+ renderDlg();$('#dlg').showModal();
+}
+function renderDlg(){
+ const m=dlgM,box=(grp,id,l,sub,on)=>`<label><input type="checkbox" data-grp="${grp}" value="${id}" ${on?'checked':''}><span>${esc(l)} <small>${esc(sub)}</small></span></label>`;
+ $('#dlg').innerHTML=`<h3>${dlgNew?'New dashboard':'Configure dashboard'}</h3>
+  <label class="f">Name</label><input type="text" id="dname" maxlength="80" value="${esc(m.name)}" placeholder="e.g. LKA on HPC-A">
+  <label class="f">Dashboard type</label><div class="seg">${Object.entries(TYPES).map(([t,T])=>`<button type="button" data-act="type" data-id="${t}" class="${m.type===t?'on':''}">${T.name}</button>`).join('')}</div>
+  <div class="mut" style="font-size:12px;margin-top:6px">The type sets a template for scope and widgets. Both can be changed freely afterwards.</div>
+  <label class="f">Applications</label><div class="chk">${APPS.map(a=>box('apps',a.id,a.id+' · '+a.name,'ASIL '+a.asil,m.apps.includes(a.id))).join('')}</div>
+  <label class="f">Targets</label><div class="chk">${TARGETS.map(t=>box('targets',t.id,t.name,t.desc,m.targets.includes(t.id))).join('')}</div>
+  <label class="f">Widgets</label><div class="chk">${WIDGETS.map(x=>box('widgets',x.id,x.name,x.desc,m.widgets.includes(x.id))).join('')}</div>
+  <div class="err" id="derr"></div><div class="act"><button type="button" data-act="cancel">Cancel</button><button type="button" class="pri" data-act="save">${dlgNew?'Create':'Save'}</button></div>`;
+}
+function saveDlg(){
+ const m=dlgM;m.name=$('#dname').value.trim();
+ const e=!m.name?'Please enter a name.':!m.apps.length?'Select at least one application.':!m.targets.length?'Select at least one target.':!m.widgets.length?'Select at least one widget.':
+  !DATA[REL.id].CRS.some(r=>m.apps.includes(r.app)&&m.targets.includes(r.tg))?'None of the selected applications runs on the selected targets.':'';
+ if(e){$('#derr').textContent=e;return;}
+ const i=st.dashboards.findIndex(x=>x.id===m.id);if(i>=0)st.dashboards[i]=m;else st.dashboards.push(m);
+ st.active=m.id;save();$('#dlg').close();render();
+}
+/* ---------- events ---------- */
+document.addEventListener('click',ev=>{
+ const el=ev.target.closest('[data-act]');
+ if(!el){if(!ev.target.closest('#drawer'))closeDrawer();return;}
+ const a=el.dataset.act,id=el.dataset.id,d=cur(),i=+el.dataset.i;
+ if(a==='open'){st.active=id;history.replaceState(null,'','#'+id);save();closeDrawer();render();}
+ else if(a==='new')openDlg(null);
+ else if(a==='edit')openDlg(d);
+ else if(a==='dup'){const c=JSON.parse(JSON.stringify(d));c.id='d'+Date.now().toString(36);c.name+=' (copy)';st.dashboards.push(c);st.active=c.id;save();render();}
+ else if(a==='del'){if(confirm('Delete dashboard “'+d.name+'”?')){st.dashboards=st.dashboards.filter(x=>x.id!==d.id);st.active=st.dashboards[0]&&st.dashboards[0].id;save();render();}}
+ else if(a==='export'){const u=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:'application/json'})),l=document.createElement('a');l.href=u;l.download='dashboard-'+d.name.replace(/[^\w-]+/g,'_')+'.json';l.click();URL.revokeObjectURL(u);}
+ else if(a==='import')$('#imp').click();
+ else if(a==='reset'){if(confirm('Reset all dashboards to the demo defaults?')){st=defaults();setRel(st.release);save();render();}}
+ else if(a==='theme'){st.theme=st.theme==='dark'?'light':'dark';save();render();}
+ else if(a==='phase')drawer(id);
+ else if(a==='step'){d.step=id;save();render();}
+ else if(a==='rel'){setRel(id);save();closeDrawer();render();}
+ else if(a==='close')closeDrawer();
+ else if(a==='up'||a==='down'){const j=a==='up'?i-1:i+1;if(j>=0&&j<d.widgets.length){[d.widgets[i],d.widgets[j]]=[d.widgets[j],d.widgets[i]];save();render();}}
+ else if(a==='rm'){d.widgets.splice(i,1);save();render();}
+ else if(a==='type'){dlgM.name=$('#dname').value;dlgM.type=id;dlgM.widgets=[...TYPES[id].widgets];dlgM.apps=id==='app'?[APPS[0].id]:allApps();dlgM.targets=id==='target'?[TARGETS[0].id]:allTg();renderDlg();}
+ else if(a==='cancel')$('#dlg').close();
+ else if(a==='save')saveDlg();
+});
+document.addEventListener('change',ev=>{
+ const t=ev.target;
+ if(t.id==='wk'){week=+t.value;closeDrawer();render();}
+ else if(t.id==='rel'){setRel(t.value);save();closeDrawer();render();}
+ else if(t.dataset.grp){const l=dlgM[t.dataset.grp],k=l.indexOf(t.value);if(t.checked&&k<0)l.push(t.value);if(!t.checked&&k>=0)l.splice(k,1);}
+ else if(t.id==='imp'&&t.files[0]){t.files[0].text().then(x=>{const d=JSON.parse(x);if(!valid(d))throw new Error('format');const c=clean(d);c.id='d'+Date.now().toString(36);st.dashboards.push(c);st.active=c.id;save();render();}).catch(()=>alert('The file does not contain a valid dashboard configuration.'));t.value='';}
+});
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape')closeDrawer();if(ev.key==='Enter'&&ev.target.closest&&ev.target.closest('.node'))drawer(ev.target.closest('.node').dataset.id);});
+render();
+</script>
+</body>
+</html>
