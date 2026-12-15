@@ -1,0 +1,28 @@
+{
+  "name": "ADAS Domain Controller",
+  "sources": {
+    "metrics": {
+      "type": "url",
+      "url": "data/metrics.json",
+      "mapping": "mappings/metrics.json",
+      "reload": "manual"
+    },
+    "metricsLong": {
+      "type": "url",
+      "url": "data/metrics-long.json",
+      "mapping": "mappings/metrics-long.mjs",
+      "enabled": false
+    }
+  },
+  "dashboards": [
+    "dashboards/whole-project.json",
+    "dashboards/aeb.json",
+    "dashboards/hpc-b.json"
+  ],
+  "extensions": [
+    "extensions/status-summary.js"
+  ],
+  "settings": {
+    "theme": "dark"
+  }
+}

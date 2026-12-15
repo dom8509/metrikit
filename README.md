@@ -1,18 +1,33 @@
-# V-cycle metrics dashboard
+# Metrikit
 
-Proof of concept for a monitoring dashboard that shows metrics over the whole V-cycle of an automotive project, from customer requirements (SYS.1) to system test (SYS.5), following the Automotive SPICE process steps.
+Metrikit is a browser-based kit that builds metric dashboards from JSON. It targets automotive projects that track maturity over the whole V-cycle, from customer requirements (SYS.1) to system test (SYS.5), following the Automotive SPICE process steps.
 
-The PoC is one static page without dependencies. Open `index.html` in a browser.
+An external metrics tool, for example a Python tool, computes all values, plan values, and statuses and writes them as JSON. Metrikit only displays them. How Metrikit fetches the JSON, how the JSON is structured, and which components display it are configurable as extensions. The design follows tools with a small core and an open extension layer, such as Pi, Rex, and Dagu.
 
-## Features
+## Contents
 
-- V-model dashboard with maturity against plan, traceability, and test coverage per process step
-- Dashboards per application, per target, per process step, and per release, created in a dialog from a type template, a scope, and a widget selection
-- Release selection with a reporting week, and a comparison of all releases
-- Detail metrics for each process step, opened as a widget or by a click on a step
-- 17 widgets, among them key figures, heat maps, requirements status, test status, defects, code quality, and target resources
-- Export and import of a dashboard as JSON
+| Path | Content |
+|---|---|
+| `kit/` | Runtime and built-in widgets as ES modules without a build step |
+| `examples/workspace/` | Example workspace with sample JSON, mappings, dashboards, and a project extension |
+| `docs/design.md` | Design principles and architecture |
+| `docs/architecture-concept.md` | Decisions and migration path from the PoC |
+| `index.html` | Original proof of concept: one static page with synthetic data |
 
-## Data
+## Try it
 
-All figures are synthetic. The page generates them in `build()` from fixed seeds for one fictional project with 4 releases, 5 applications, and 4 targets. The browser keeps the dashboards in local storage under the key `vcycle-dash-poc-v2`.
+The kit loads its files with `fetch`, so it needs an HTTP server:
+
+```sh
+python3 -m http.server 8765
+```
+
+Then open:
+- http://localhost:8765/examples/workspace/ for the kit with the example workspace;
+- http://localhost:8765/ for the original proof of concept.
+
+`examples/workspace/README.md` describes the example data, the mappings, and the keyboard shortcuts.
+
+## Status
+
+Draft. The JSON format of the example (`example-metrics/0.1`) is an assumption, and the kit is plain JavaScript while the design names TypeScript as the target language. All figures are synthetic.

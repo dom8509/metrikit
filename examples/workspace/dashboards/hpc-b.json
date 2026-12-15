@@ -1,0 +1,14 @@
+{
+  "id": "hpc-b",
+  "name": "HPC-B base variant",
+  "type": "target",
+  "sources": ["metrics"],
+  "scope": { "release": "R3.2", "app": "*", "target": "HPCB" },
+  "controls": [ { "dimension": "week", "default": "latest" } ],
+  "widgets": [
+    { "widget": "kpi", "table": "kpis", "values": ["maturity", "testProgress", "passRate", "openDefects"] },
+    { "widget": "table", "table": "resources", "rowsBy": "resource", "columns": ["value", "budget"] },
+    { "widget": "stacked", "table": "testResults", "rowsBy": "step", "values": ["passed", "failed", "blocked", "notRun"] },
+    { "widget": "trend", "table": "testResults", "values": ["passRate"], "filter": { "step": "SYSQT" } }
+  ]
+}

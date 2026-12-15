@@ -1,0 +1,109 @@
+{
+  "id": "whole-project",
+  "name": "Whole project",
+  "type": "v",
+  "sources": [
+    "metrics"
+  ],
+  "scope": {
+    "app": "*",
+    "target": "*"
+  },
+  "controls": [
+    {
+      "dimension": "release",
+      "default": "R3.2",
+      "labelFrom": {
+        "table": "releases",
+        "field": "status"
+      }
+    },
+    {
+      "dimension": "week",
+      "default": "latest"
+    }
+  ],
+  "widgets": [
+    {
+      "widget": "kpi",
+      "table": "kpis",
+      "values": [
+        "maturity",
+        "reqApproved",
+        "trace",
+        "testProgress",
+        "passRate",
+        "openDefects",
+        "branchCoverage",
+        "misra"
+      ],
+      "sparkline": true
+    },
+    {
+      "widget": "vmodel",
+      "table": "stepMetrics",
+      "layout": {
+        "table": "steps"
+      },
+      "value": "maturity",
+      "plan": "plan",
+      "links": "trace"
+    },
+    {
+      "widget": "table",
+      "table": "stepMetrics",
+      "span": 7,
+      "rowsBy": "step",
+      "columns": [
+        "total",
+        "maturity",
+        "plan",
+        "trace",
+        "openDefects"
+      ]
+    },
+    {
+      "widget": "trend",
+      "table": "kpis",
+      "span": 5,
+      "values": [
+        "maturity",
+        "maturity_plan"
+      ]
+    },
+    {
+      "widget": "statusSummary",
+      "table": "stepMetrics",
+      "span": 6,
+      "values": [
+        "maturity",
+        "trace",
+        "openDefects"
+      ]
+    },
+    {
+      "widget": "stacked",
+      "table": "testResults",
+      "span": 6,
+      "rowsBy": "step",
+      "values": [
+        "passed",
+        "failed",
+        "blocked",
+        "notRun"
+      ]
+    },
+    {
+      "widget": "heatmap",
+      "table": "stepMetrics",
+      "span": 12,
+      "rows": "release",
+      "cols": "step",
+      "value": "maturity",
+      "scope": {
+        "release": "all",
+        "week": "latestPerRelease"
+      }
+    }
+  ]
+}

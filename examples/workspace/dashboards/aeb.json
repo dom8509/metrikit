@@ -1,0 +1,14 @@
+{
+  "id": "aeb",
+  "name": "AEB Emergency Braking",
+  "type": "app",
+  "sources": ["metrics"],
+  "scope": { "release": "R3.2", "app": "AEB", "target": "*" },
+  "controls": [ { "dimension": "week", "default": "latest" } ],
+  "widgets": [
+    { "widget": "kpi", "table": "kpis", "values": ["maturity", "trace", "testProgress", "passRate", "openDefects"] },
+    { "widget": "vmodel", "table": "stepMetrics", "layout": { "table": "steps" }, "value": "maturity", "plan": "plan", "links": "trace" },
+    { "widget": "table", "table": "testResults", "rowsBy": "step",
+      "columns": ["executed", "passed", "failed", "blocked", "passRate"] }
+  ]
+}

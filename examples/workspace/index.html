@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Metrikit · example workspace</title>
+<link rel="stylesheet" href="../../kit/metrikit.css">
+</head>
+<body>
+<aside id="side"></aside>
+<main>
+  <div id="top"></div>
+  <section id="grid"></section>
+</main>
+<div id="drawer"></div>
+<dialog id="dlg"></dialog>
+<script type="module">
+  import { start } from '../../kit/app.js';
+  start({ workspace: './metrikit.json' });
+</script>
+</body>
+</html>

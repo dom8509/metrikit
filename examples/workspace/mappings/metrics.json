@@ -1,0 +1,130 @@
+{
+  "description": "Maps data/metrics.json (format example-metrics/0.1) onto the neutral table model.",
+  "tables": [
+    {
+      "table": "releases",
+      "rows": "catalog.releases.*",
+      "fields": {
+        "release":    { "from": "@.id", "role": "dimension" },
+        "status":     { "from": "@.status", "role": "label" },
+        "latestWeek": { "from": "@.latestWeek", "role": "label" }
+      }
+    },
+    {
+      "table": "applications",
+      "rows": "catalog.applications.*",
+      "fields": {
+        "app":  { "from": "@.id", "role": "dimension" },
+        "name": { "from": "@.name", "role": "label" },
+        "asil": { "from": "@.asil", "role": "label" }
+      }
+    },
+    {
+      "table": "targets",
+      "rows": "catalog.targets.*",
+      "fields": {
+        "target":      { "from": "@.id", "role": "dimension" },
+        "name":        { "from": "@.name", "role": "label" },
+        "description": { "from": "@.description", "role": "label" }
+      }
+    },
+    {
+      "table": "steps",
+      "rows": "catalog.steps.*",
+      "fields": {
+        "step":       { "from": "@.id", "role": "dimension" },
+        "aspice":     { "from": "@.aspice", "role": "label" },
+        "name":       { "from": "@.name", "role": "label" },
+        "kind":       { "from": "@.kind", "role": "label" },
+        "side":       { "from": "@.side", "role": "label" },
+        "level":      { "from": "@.level", "role": "label" },
+        "pairedWith": { "from": "@.pairedWith", "role": "label" },
+        "traceLink":  { "from": "@.traceLink", "role": "label" }
+      }
+    },
+    {
+      "table": "kpis",
+      "rows": "releases.*.data.*.*.*.kpis",
+      "fields": {
+        "release": { "from": "$1", "role": "dimension" },
+        "app":     { "from": "$2", "role": "dimension" },
+        "target":  { "from": "$3", "role": "dimension" },
+        "week":    { "from": "$4", "role": "dimension", "order": "time" },
+        "maturity":              { "from": "@.maturity.value", "role": "value", "unit": "ratio", "label": "Overall maturity" },
+        "maturity_plan":         { "from": "@.maturity.plan", "role": "plan", "of": "maturity", "unit": "ratio", "label": "Maturity plan" },
+        "maturity_status":       { "from": "@.maturity.status", "role": "status", "of": "maturity" },
+        "reqApproved":           { "from": "@.requirementsApproved.value", "role": "value", "unit": "ratio", "label": "Requirements approved" },
+        "reqApproved_status":    { "from": "@.requirementsApproved.status", "role": "status", "of": "reqApproved" },
+        "trace":                 { "from": "@.traceability.value", "role": "value", "unit": "ratio", "label": "Traceability" },
+        "trace_status":          { "from": "@.traceability.status", "role": "status", "of": "trace" },
+        "testProgress":          { "from": "@.testProgress.value", "role": "value", "unit": "ratio", "label": "Test progress" },
+        "testProgress_plan":     { "from": "@.testProgress.plan", "role": "plan", "of": "testProgress", "unit": "ratio" },
+        "testProgress_status":   { "from": "@.testProgress.status", "role": "status", "of": "testProgress" },
+        "passRate":              { "from": "@.passRate.value", "role": "value", "unit": "ratio", "label": "Pass rate" },
+        "passRate_status":       { "from": "@.passRate.status", "role": "status", "of": "passRate" },
+        "openDefects":           { "from": "@.openDefects.value", "role": "value", "unit": "count", "label": "Open defects" },
+        "openDefects_status":    { "from": "@.openDefects.status", "role": "status", "of": "openDefects" },
+        "branchCoverage":        { "from": "@.branchCoverage.value", "role": "value", "unit": "ratio", "label": "Branch coverage (unit)" },
+        "branchCoverage_status": { "from": "@.branchCoverage.status", "role": "status", "of": "branchCoverage" },
+        "misra":                 { "from": "@.misraViolations.value", "role": "value", "unit": "count", "label": "Open MISRA violations" },
+        "misra_status":          { "from": "@.misraViolations.status", "role": "status", "of": "misra" }
+      }
+    },
+    {
+      "table": "stepMetrics",
+      "rows": "releases.*.data.*.*.*.steps.*",
+      "fields": {
+        "release": { "from": "$1", "role": "dimension" },
+        "app":     { "from": "$2", "role": "dimension" },
+        "target":  { "from": "$3", "role": "dimension" },
+        "week":    { "from": "$4", "role": "dimension", "order": "time" },
+        "step":    { "from": "$5", "role": "dimension" },
+        "total":   { "from": "@.scope.total", "role": "value", "unit": "count" },
+        "done":    { "from": "@.scope.done", "role": "value", "unit": "count" },
+        "maturity":        { "from": "@.maturity.value", "role": "value", "unit": "ratio" },
+        "plan":            { "from": "@.maturity.plan", "role": "plan", "of": "maturity", "unit": "ratio" },
+        "maturity_status": { "from": "@.maturity.status", "role": "status", "of": "maturity" },
+        "trace":           { "from": "@.trace.value", "role": "value", "unit": "ratio" },
+        "trace_status":    { "from": "@.trace.status", "role": "status", "of": "trace" },
+        "openDefects":     { "from": "@.defects.open", "role": "value", "unit": "count" },
+        "defectsA":        { "from": "@.defects.A", "role": "value", "unit": "count" },
+        "defectsB":        { "from": "@.defects.B", "role": "value", "unit": "count" },
+        "defectsC":        { "from": "@.defects.C", "role": "value", "unit": "count" },
+        "defects_status":  { "from": "@.defects.status", "role": "status", "of": "openDefects" }
+      }
+    },
+    {
+      "table": "testResults",
+      "rows": "releases.*.data.*.*.*.steps.*.tests",
+      "fields": {
+        "release": { "from": "$1", "role": "dimension" },
+        "app":     { "from": "$2", "role": "dimension" },
+        "target":  { "from": "$3", "role": "dimension" },
+        "week":    { "from": "$4", "role": "dimension", "order": "time" },
+        "step":    { "from": "$5", "role": "dimension" },
+        "executed":  { "from": "@.executed", "role": "value", "unit": "count" },
+        "passed":    { "from": "@.passed", "role": "value", "unit": "count" },
+        "failed":    { "from": "@.failed", "role": "value", "unit": "count" },
+        "blocked":   { "from": "@.blocked", "role": "value", "unit": "count" },
+        "notRun":    { "from": "@.notRun", "role": "value", "unit": "count" },
+        "automated": { "from": "@.automated", "role": "value", "unit": "count" },
+        "passRate":        { "from": "@.passRate.value", "role": "value", "unit": "ratio" },
+        "passRate_status": { "from": "@.passRate.status", "role": "status", "of": "passRate" }
+      }
+    },
+    {
+      "table": "resources",
+      "rows": "releases.*.data.*.*.*.resources.*",
+      "fields": {
+        "release":  { "from": "$1", "role": "dimension" },
+        "app":      { "from": "$2", "role": "dimension" },
+        "target":   { "from": "$3", "role": "dimension" },
+        "week":     { "from": "$4", "role": "dimension", "order": "time" },
+        "resource": { "from": "$5", "role": "dimension" },
+        "value":    { "from": "@.value", "role": "value", "unitFrom": "@.unit" },
+        "budget":   { "from": "@.budget", "role": "target", "of": "value", "unitFrom": "@.unit" },
+        "status":   { "from": "@.status", "role": "status", "of": "value" }
+      }
+    }
+  ]
+}
